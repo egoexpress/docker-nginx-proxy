@@ -1,13 +1,12 @@
 services:
 
   nginx:
-    image: ghcr.io/egoexpress/docker-nginx-proxy:1.11.6-nginx1.31.10
+    image: nginxproxy/nginx-proxy:1.11.8
     restart: always
     labels:
       com.github.jrcs.letsencrypt_nginx_proxy_companion.nginx_proxy: "true"
     environment:
       - ENABLE_IPV6=true
-      - SSL_POLICY=Mozilla-Custom
       # The proxy is the edge - no CDN or tunnel sits in front of it - so
       # client-supplied X-Forwarded-* headers must not be trusted.
       - TRUST_DOWNSTREAM_PROXY=false
@@ -19,7 +18,6 @@ services:
       - /repos/docker-nginx-proxy/vhost.d:/etc/nginx/vhost.d:ro
       - /repos/docker-nginx-proxy/files/body_size.conf:/etc/nginx/conf.d/body_size.conf:ro
       - /repos/docker-nginx-proxy/files/server_tokens.conf:/etc/nginx/conf.d/server_tokens.conf:ro
-      - /repos/docker-nginx-proxy/files/nginx.tmpl:/app/nginx.tmpl
     networks:
       - frontend
     ports:

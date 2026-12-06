@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 #
-# Smoke test for the proxy image. It builds nothing: it starts the given image
-# (default `nginx-proxy:test`) with this repository's template and conf.d files,
-# a throwaway certificate and a backend, then checks the behaviour the
-# deployment relies on.
+# Smoke test for the proxy image. It builds and pulls nothing: it starts the
+# given image (default `nginxproxy/nginx-proxy:1.11.8`) with this repository's
+# conf.d files, a throwaway certificate and a backend, then checks the
+# behaviour the deployment relies on.
 #
 # Locally:
-#   docker build -t nginx-proxy:test .
-#   ./test/smoke.sh nginx-proxy:test
+#   docker pull nginxproxy/nginx-proxy:1.11.8
+#   ./test/smoke.sh nginxproxy/nginx-proxy:1.11.8
 #
 # HTTP_PORT and HTTPS_PORT select the published ports.
 
@@ -15,7 +15,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-image="${1:-nginx-proxy:test}"
+image="${1:-nginxproxy/nginx-proxy:1.11.8}"
 http_port="${HTTP_PORT:-48080}"
 https_port="${HTTPS_PORT:-48443}"
 prefix="proxy-smoke-$$"
@@ -50,12 +50,10 @@ docker run -d --name "${prefix}-backend" --network "$prefix" \
     -e VIRTUAL_HOST=test.local nginx:alpine >/dev/null
 
 docker run -d --name "${prefix}-proxy" --network "$prefix" \
-    -e SSL_POLICY=Mozilla-Custom \
     -v "$work/certs:/etc/nginx/certs" \
     -v "$work/vhost:/etc/nginx/vhost.d" \
     -v "$work/html:/usr/share/nginx/html" \
     -v /var/run/docker.sock:/tmp/docker.sock:ro \
-    -v "$PWD/files/nginx.tmpl:/app/nginx.tmpl" \
     -v "$PWD/files/body_size.conf:/etc/nginx/conf.d/body_size.conf:ro" \
     -v "$PWD/files/server_tokens.conf:/etc/nginx/conf.d/server_tokens.conf:ro" \
     -p "${http_port}:80" -p "${https_port}:443" \
