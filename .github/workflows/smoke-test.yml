@@ -5,13 +5,13 @@ on:
     branches:
       - master
     paths:
-      - Dockerfile
+      - docker-compose.yml
       - files/**
       - test/**
       - .github/workflows/smoke-test.yml
   pull_request:
     paths:
-      - Dockerfile
+      - docker-compose.yml
       - files/**
       - test/**
       - .github/workflows/smoke-test.yml
@@ -27,34 +27,23 @@ concurrency:
 jobs:
   smoke:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - name: Set up Buildx
-        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
-
-      - name: Build the image locally
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
-        with:
-          context: .
-          load: true
-          tags: nginx-proxy:test
-          cache-from: type=gha
-          cache-to: type=gha,mode=max,scope=smoke
-
-      # The tag is built from the Dockerfile, so the image must carry exactly
-      # the nginx version the Dockerfile names. This is the check that fails
-      # when a base image bump or a broken COPY slips through.
-      - name: Check the nginx version against the Dockerfile
+      # The test runs against the image the deployment actually uses, so read
+      # the pin from docker-compose.yml instead of keeping a second copy here.
+      - name: Pull the proxy image pinned in docker-compose.yml
         run: |
           set -eu
-          want="$(sed -n 's/^FROM nginx:\([0-9][0-9.]*\).*$/\1/p' Dockerfile)"
-          got="$(docker run --rm --entrypoint nginx nginx-proxy:test -v 2>&1 | sed 's|.*nginx/||')"
-          echo "Dockerfile: $want"
-          echo "Image:      $got"
-          test "$got" = "$want"
+          image="$(sed -n 's/^[[:space:]]*image:[[:space:]]*//p' docker-compose.yml | head -n1)"
+          if [ -z "$image" ]; then
+            echo "::error::Could not read the proxy image from docker-compose.yml"
+            exit 1
+          fi
+          docker pull "$image"
+          echo "IMAGE=$image" >> "$GITHUB_ENV"
 
       - name: Run the smoke test
-        run: ./test/smoke.sh nginx-proxy:test
+        run: ./test/smoke.sh "$IMAGE"
